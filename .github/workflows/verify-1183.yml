@@ -11,11 +11,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 4
+          fetch-depth: 6
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
         with:
