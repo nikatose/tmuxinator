@@ -1,0 +1,61 @@
+name: Verify invalid-path specs (1183)
+on:
+  push:
+    branches: [verify/1183-macos-linux]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+          bundler-cache: true
+      - name: Install shell dependencies
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y zsh tmux
+          else
+            command -v tmux >/dev/null || brew install tmux
+          fi
+          ruby -v
+          tmux -V
+      - name: Reproduce original examples
+        shell: bash
+        run: |
+          files=(spec/lib/tmuxinator/config_spec.rb spec/lib/tmuxinator/cli_spec.rb spec/spec_helper.rb)
+          git checkout 257376b25a2163396d682a8e31fa0737475d79a3 -- "${files[@]}"
+          set +e
+          bundle exec rspec "${files[0]}" "${files[1]}" --example 'invalid UTF-8 bytes' > baseline.log 2>&1
+          status=$?
+          set -e
+          cat baseline.log
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            [[ "$status" -ne 0 ]]
+            grep -F '2 examples, 2 failures' baseline.log
+            [[ $(grep -c 'Errno::EILSEQ' baseline.log) -ge 2 ]]
+          else
+            [[ "$status" -eq 0 ]]
+            grep -F '2 examples, 0 failures' baseline.log
+          fi
+          git checkout HEAD -- "${files[@]}"
+      - name: Verify both updated examples
+        shell: bash
+        run: |
+          set -o pipefail
+          bundle exec rspec spec/lib/tmuxinator/config_spec.rb spec/lib/tmuxinator/cli_spec.rb --example 'invalid string encoding' | tee fixed.log
+          grep -F '2 examples, 0 failures' fixed.log
+      - name: Full test suite
+        run: bundle exec rake test
