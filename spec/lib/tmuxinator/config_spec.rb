@@ -421,9 +421,9 @@ describe Tmuxinator::Config, :in_tmpdir do
   end
 
   describe "#project_files" do
-    it "finds projects in a path with invalid UTF-8 bytes" do
+    it "finds projects in a path with invalid string encoding" do
       Dir.mktmpdir do |dir|
-        directory = "#{dir}/config-\xFF[1]".force_encoding(Encoding::UTF_8)
+        directory = invalid_encoding_path("#{dir}/config-", "[1]")
         path = "#{directory}/project.yml"
         FileUtils.mkdir_p(directory.b)
         File.write(path.b, "name: project")

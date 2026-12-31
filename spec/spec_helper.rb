@@ -53,6 +53,17 @@ RSpec.configure do |config|
   config.before { allow(IO).to receive(:console).and_return(nil) }
 end
 
+# APFS accepts only valid UTF-8 filenames. On macOS, use a real non-ASCII
+# filename with a deliberately invalid Ruby string encoding instead. Other
+# platforms still exercise the original invalid UTF-8 bytes on disk.
+def invalid_encoding_path(prefix, suffix = "")
+  if RUBY_PLATFORM.include?("darwin")
+    "#{prefix}\u2603#{suffix}".force_encoding(Encoding::US_ASCII)
+  else
+    "#{prefix}\xFF#{suffix}".force_encoding(Encoding::UTF_8)
+  end
+end
+
 # Copied from minitest.
 def capture_io
   require "stringio"
